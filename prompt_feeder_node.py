@@ -754,11 +754,15 @@ def _setup_routes():
             comfy_base = os.path.realpath(folder_paths.base_path)
             # 絶対パス・ComfyUIフォルダからの相対パスのどちらでも受け付ける
             candidate = raw_path if os.path.isabs(raw_path) else os.path.join(comfy_base, raw_path)
-            # UNCパスは realpath に渡すだけで外部ホストへ接続するため、先に文字列で拒否する
-            # （ComfyUI自体が同じ共有上にある場合を除く）
-            drive = os.path.splitdrive(candidate)[0].replace("/", "\\").lower()
-            if drive.startswith("\\\\") and drive != os.path.splitdrive(comfy_base)[0].lower():
+            # UNCパス（\\host、\??\UNC\host 等）は realpath に渡すだけで外部ホストへ接続するため、
+            # 先に文字列だけで ComfyUI フォルダ配下かを判定し、それ以外はすべて拒否する。
+            # base_path 自体がリンクの場合に備え、解決前のパス表記も許可する
+            candidate = os.path.normpath(candidate)
+            lexical = os.path.normcase(candidate)
+            bases = {os.path.normcase(os.path.abspath(b)) for b in (comfy_base, folder_paths.base_path)}
+            if not any(lexical == b or lexical.startswith(b.rstrip(os.sep) + os.sep) for b in bases):
                 return web.json_response({"error": "Path must be inside the ComfyUI folder"}, status=403)
+            # 解決後にも再検証する（シンボリックリンク対策）
             real_candidate = os.path.realpath(candidate)
             if not (real_candidate == comfy_base or real_candidate.startswith(comfy_base + os.sep)):
                 return web.json_response({"error": "Path must be inside the ComfyUI folder"}, status=403)
