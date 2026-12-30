@@ -887,6 +887,8 @@ class PromptFeeder:
 
         preview_text = current[:500]
 
+        # 実行元のクライアントだけに送る。省略すると全タブへ配信され、同じノードIDを持つ
+        # 別タブのループが混線する。client_id の無い実行（API直接投入など）は従来通り全体へ送る
         PromptServer.instance.send_sync("prompt_feeder_sync", {
             "node_id": unique_id,
             "next_index": next_index if has_next else 0,
@@ -895,7 +897,7 @@ class PromptFeeder:
             "mode": mode,
             "index": min(index, total_in_range - 1),
             "total": total_in_range,
-        })
+        }, getattr(PromptServer.instance, "client_id", None) or None)
 
         return (current,)
 
