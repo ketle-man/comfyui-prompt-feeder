@@ -157,7 +157,7 @@ app.registerExtension({
 					selected_files: String(getW("selected_files")?.value ?? "[]"),
 					enable_wildcards: String(getW("enable_wildcards")?.value ?? true),
 				});
-				const res = await fetch("/prompt_feeder/preview?" + params.toString());
+				const res = await api.fetchApi("/prompt_feeder/preview?" + params.toString());
 				const data = await res.json();
 				if (req !== _previewReq) return; // 古い応答は破棄
 				if (_nodeStates.get(id)?.running) return;

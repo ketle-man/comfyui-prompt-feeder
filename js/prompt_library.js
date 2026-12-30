@@ -4,6 +4,7 @@
  */
 
 import { app } from "../../scripts/app.js";
+import { api } from "../../scripts/api.js";
 import { t, getLang, setLang, LANG_OPTIONS } from "./i18n.js";
 
 const ROOT_PFDATA = "prompt-feeder-data";
@@ -239,7 +240,7 @@ function buildModal(node) {
     async function refreshRootOptions() {
         let externalPaths = {};
         try {
-            const res = await fetch("/prompt_feeder/external_paths");
+            const res = await api.fetchApi("/prompt_feeder/external_paths");
             externalPaths = await res.json();
         } catch {
             externalPaths = {};
@@ -321,7 +322,7 @@ function buildModal(node) {
             listWrap.innerHTML = "";
             let paths = {};
             try {
-                const res = await fetch("/prompt_feeder/external_paths");
+                const res = await api.fetchApi("/prompt_feeder/external_paths");
                 paths = await res.json();
             } catch {
                 paths = {};
@@ -354,7 +355,7 @@ function buildModal(node) {
                 delBtn.addEventListener("click", async () => {
                     if (!confirm(t("lib.settings_confirm_delete", label))) return;
                     try {
-                        await fetch(`/prompt_feeder/external_paths/${encodeURIComponent(label)}`, { method: "DELETE" });
+                        await api.fetchApi(`/prompt_feeder/external_paths/${encodeURIComponent(label)}`, { method: "DELETE" });
                         const wasSelected = currentRoot === label;
                         await refreshList();
                         await refreshRootOptions();
@@ -380,7 +381,7 @@ function buildModal(node) {
                 return;
             }
             try {
-                const res = await fetch("/prompt_feeder/external_paths", {
+                const res = await api.fetchApi("/prompt_feeder/external_paths", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ label, path: p }),
@@ -496,7 +497,7 @@ function buildModal(node) {
     async function loadTree() {
         treeScroll.innerHTML = "";
         try {
-            const res  = await fetch("/prompt_feeder/tree?root=" + encodeURIComponent(currentRoot));
+            const res  = await api.fetchApi("/prompt_feeder/tree?root=" + encodeURIComponent(currentRoot));
             const data = await res.json();
             treeScroll.appendChild(buildRootRow());
             for (const item of data.tree ?? []) {
@@ -527,7 +528,7 @@ function buildModal(node) {
         try {
             const params = new URLSearchParams({ root: currentRoot });
             if (dirPath) params.set("dir", dirPath);
-            const res   = await fetch("/prompt_feeder/files?" + params.toString());
+            const res   = await api.fetchApi("/prompt_feeder/files?" + params.toString());
             const data  = await res.json();
             currentFiles = data.files ?? [];
             currentPreviews = data.previews ?? {};
@@ -634,7 +635,7 @@ function buildModal(node) {
 
         try {
             const params = new URLSearchParams({ root: currentRoot, path: relPath });
-            const res  = await fetch("/prompt_feeder/file_content?" + params.toString());
+            const res  = await api.fetchApi("/prompt_feeder/file_content?" + params.toString());
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "load failed");
             infoName.textContent = data.name ?? fname;
@@ -660,7 +661,7 @@ function buildModal(node) {
             return;
         }
         try {
-            const res = await fetch("/prompt_feeder/file_content", {
+            const res = await api.fetchApi("/prompt_feeder/file_content", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ root: currentRoot, path: editingFile, content }),
@@ -721,7 +722,7 @@ function buildModal(node) {
             done = true;
             input.disabled = true;
             try {
-                const res = await fetch("/prompt_feeder/rename_file", {
+                const res = await api.fetchApi("/prompt_feeder/rename_file", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ root: currentRoot, path: editingFile, new_name: newName }),
@@ -783,7 +784,7 @@ function buildModal(node) {
             return;
         }
         try {
-            const res = await fetch("/prompt_feeder/create_file", {
+            const res = await api.fetchApi("/prompt_feeder/create_file", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ root: currentRoot, directory: currentDir, filename: name, content: "" }),
@@ -913,7 +914,7 @@ function buildModal(node) {
 
     async function refreshPresetSelect() {
         try {
-            const res = await fetch("/prompt_feeder/presets");
+            const res = await api.fetchApi("/prompt_feeder/presets");
             allPresets = await res.json();
         } catch {
             allPresets = {};
@@ -963,7 +964,7 @@ function buildModal(node) {
         if (allPresets[name] && !confirm(t("lib.confirm_overwrite", name))) return;
         const sel = [...checkedFiles].filter(f => currentFiles.includes(f));
         try {
-            await fetch("/prompt_feeder/presets", {
+            await api.fetchApi("/prompt_feeder/presets", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name, root: currentRoot, directory: currentDir, selected_files: sel }),
@@ -982,7 +983,7 @@ function buildModal(node) {
         if (!name) return;
         if (!confirm(t("lib.confirm_delete", name))) return;
         try {
-            await fetch(`/prompt_feeder/presets/${encodeURIComponent(name)}`, { method: "DELETE" });
+            await api.fetchApi(`/prompt_feeder/presets/${encodeURIComponent(name)}`, { method: "DELETE" });
             await refreshPresetSelect();
             statusMsg.textContent = t("lib.status_deleted", name);
         } catch {
