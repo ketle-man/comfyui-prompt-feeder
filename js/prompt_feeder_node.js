@@ -21,6 +21,21 @@ const _nodePreviewStates = new Map();
 const _nodeRunGen = new Map();
 let _setupDone = false;
 
+// Nodes 2.0（Vueノード）は無効ウィジェットの値の一部しか減光しないため、クラシック表示と
+// 同様に行全体を減光する。クラシック表示にはこのDOMが存在しないので影響しない
+function injectNodes2Style() {
+	const id = "prompt-feeder-nodes2-style";
+	if (document.getElementById(id)) return;
+	const row = '[data-node-type="PromptFeeder"] [data-part="widget-row"]' +
+		':has(:is(input,textarea,[role="combobox"],[role="switch"]):disabled)';
+	const style = document.createElement("style");
+	style.id = id;
+	style.textContent =
+		`${row} > :not([data-part="row-slot"]){opacity:0.45;}` +
+		`${row} :disabled{opacity:1;}`; // 標準の減光との二重掛けを防ぐ
+	document.head.append(style);
+}
+
 app.registerExtension({
 	name: "Antigravity.PromptFeeder",
 
@@ -83,8 +98,15 @@ app.registerExtension({
 			"background:#0d0d0d;color:#ccc;font-size:11px;line-height:1.4;padding:6px 8px;" +
 			"box-sizing:border-box;white-space:pre-wrap;word-break:break-word;";
 			previewText.textContent = "";
+			// Nodes 2.0: クリック後はホイールをワークフローのズームではなくスクロールに使う
+			previewText.dataset.captureWheel = "true";
+			previewText.tabIndex = -1;
+			previewText.style.outline = "none";
+			previewText.addEventListener("pointerdown", () => previewText.focus({ preventScroll: true }), true);
 			const counterEl = document.createElement("div");
 			counterEl.style.cssText =
+				// 件数が空でも高さを保ち、表示の有無でレイアウトが動かないようにする
+				"height:15px;line-height:13px;box-sizing:border-box;" +
 				"font-size:10px;color:#7a8aaa;padding:0 5px 2px;text-align:right;";
 			counterEl.textContent = "";
 			previewPanel.append(counterEl, previewText);
@@ -254,6 +276,19 @@ app.registerExtension({
 				return w;
 			};
 
+			// ワークフロー読み込み・複製・貼り付けではウィジェットの callback が呼ばれるとは
+			// 限らないため、復元された値からボタン・減光・プレビューを同期し直す
+			let restored = false;
+			let syncUI = null;
+			const onConfigure = node.onConfigure;
+			node.onConfigure = function () {
+				const r = onConfigure?.apply(this, arguments);
+				restored = true;
+				syncUI?.();
+				updateIdlePreview();
+				return r;
+			};
+
 			setTimeout(() => {
 				hideWidget("selected_files");
 				const useW = hideWidget("use_selection");
@@ -305,22 +340,37 @@ app.registerExtension({
 						if (origCb) origCb.apply(this, args);
 						applyMode(args[0]);
 					};
+					syncUI = () => {
+						if (useW) updateSelBtn(useW.value);
+						applyMode(modeW.value);
+					};
 				}
 
 				// ボタンが収まる最小幅を保証
 				node.min_size = [277, 50];
 				const sz = node.computeSize();
 				sz[0] = Math.max(sz[0], 277);
+				if (restored) {
+					// 保存されたサイズを維持する（最小サイズを下回るときだけ広げる）
+					sz[0] = Math.max(sz[0], node.size[0]);
+					sz[1] = Math.max(sz[1], node.size[1]);
+				}
 				node.setSize(sz);
 				node.setDirtyCanvas(true, true);
 			}, 20);
 
-		// 旧フロントエンド（computeLayoutSize 非対応）向けのフォールバック
+		// computeSize があると、両表示ともこちらの高さが優先される。
+		// クラシック表示は確保領域から上下マージンが引かれる（+4 は litegraph の行間）ため、
+		// その分を足す。Nodes 2.0 は返した高さがそのまま行の高さになる
 		domWidget.computeSize = function(width) {
-			return [width, CONTENT_H];
+			const margin = window.LiteGraph?.vueNodesMode ? 0 : DOM_MARGIN * 2 - 4;
+			return [width, CONTENT_H + margin];
 		};
 
+			// addDOMWidget が登録した後始末を消さないよう連鎖させる
+			const onRemoved = node.onRemoved;
 			node.onRemoved = function () {
+				onRemoved?.apply(this, arguments);
 				const id = String(node.id);
 				clearTimeout(_nodeTimers.get(id));
 				_nodeTimers.delete(id);
@@ -337,6 +387,7 @@ app.registerExtension({
 	async setup() {
 		if (_setupDone) return;
 		_setupDone = true;
+		injectNodes2Style();
 
 		api.addEventListener("prompt_feeder_sync", ({ detail }) => {
 			const { node_id, next_index, has_next, preview_text, index, total } = detail;

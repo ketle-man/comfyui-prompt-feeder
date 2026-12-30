@@ -85,6 +85,8 @@ A ComfyUI custom node that feeds text prompts from a folder one at a time. Suppo
   - Reproducible via `seed` (combined with `index`); toggle with `enable_wildcards` (default on).
   - In `library` mode with `enable_wildcards` on, files referenced via `__name__` from other selected files (wildcard files) are automatically excluded from the prompt list (not applied if that would exclude every file, e.g. circular references).
 
+- **Nodes 2.0 support**: works with both Nodes 2.0 (Modern Node Design) and the classic canvas rendering.
+
 - **Language**:
   - The node and library UI is **English by default** (no browser-language auto-switching).
   - To use 日本語 / 中文（简体）, open the Prompt Library and switch the language selector in the header (top-right). Your choice is saved per browser and applied immediately to the library (node buttons pick it up after a page reload).
@@ -155,7 +157,7 @@ Output: one `STRING` (connect it to `CLIP Text Encode`, etc.).
 | `enable_wildcards` | ✅ | ✅ | ❌ Ignored (never expanded) | ✅ |
 | Preview + counter | ✅ | ✅ | ✅ | ✅ |
 
-Widgets that don't apply are dimmed (semi-transparent, value hidden, and disabled). Their values are preserved, so switching modes back keeps your settings intact.
+Widgets that don't apply are dimmed (semi-transparent and disabled; the classic rendering also hides their values). Their values are preserved, so switching modes back keeps your settings intact.
 
 ## Notes
 
