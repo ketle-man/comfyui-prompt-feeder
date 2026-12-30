@@ -91,6 +91,16 @@ def normalize_root(value) -> str:
     return ROOT_PFDATA
 
 
+def _reject_absolute(value: str):
+    """
+    絶対パス・ドライブ指定・UNCパス（\\\\host\\share）を文字列だけで判定して拒否する。
+    Windowsでは realpath/isfile にUNCパスを渡しただけでそのホストへ接続し、
+    NTLM認証情報が送られうるため、必ずファイルシステムに触れる前に呼ぶこと。
+    """
+    if value.startswith(("/", "\\")) or os.path.splitdrive(value)[0]:
+        raise ValueError("Access denied: path must be relative to the allowed root")
+
+
 def resolve_safe_path(root: str, subdirectory: str) -> str:
     """
     ユーザー入力のサブディレクトリ名を受け取り、
@@ -99,6 +109,7 @@ def resolve_safe_path(root: str, subdirectory: str) -> str:
     allowed_base = os.path.realpath(get_root_base(root))
     if not subdirectory:
         return allowed_base
+    _reject_absolute(subdirectory)
     candidate = os.path.realpath(os.path.join(allowed_base, subdirectory))
     if candidate != allowed_base and not candidate.startswith(allowed_base + os.sep):
         raise ValueError("Access denied: directory must be within the allowed root")
@@ -107,6 +118,7 @@ def resolve_safe_path(root: str, subdirectory: str) -> str:
 
 def resolve_safe_file(root: str, rel_path: str) -> str:
     """ルート配下の相対ファイルパスを検証し、絶対パスを返す。"""
+    _reject_absolute(rel_path)
     base = os.path.realpath(get_root_base(root))
     full = os.path.realpath(os.path.join(base, rel_path))
     if not (full == base or full.startswith(base + os.sep)):
@@ -742,6 +754,11 @@ def _setup_routes():
             comfy_base = os.path.realpath(folder_paths.base_path)
             # 絶対パス・ComfyUIフォルダからの相対パスのどちらでも受け付ける
             candidate = raw_path if os.path.isabs(raw_path) else os.path.join(comfy_base, raw_path)
+            # UNCパスは realpath に渡すだけで外部ホストへ接続するため、先に文字列で拒否する
+            # （ComfyUI自体が同じ共有上にある場合を除く）
+            drive = os.path.splitdrive(candidate)[0].replace("/", "\\").lower()
+            if drive.startswith("\\\\") and drive != os.path.splitdrive(comfy_base)[0].lower():
+                return web.json_response({"error": "Path must be inside the ComfyUI folder"}, status=403)
             real_candidate = os.path.realpath(candidate)
             if not (real_candidate == comfy_base or real_candidate.startswith(comfy_base + os.sep)):
                 return web.json_response({"error": "Path must be inside the ComfyUI folder"}, status=403)
